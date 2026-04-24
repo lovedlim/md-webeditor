@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마크다운 에디터 — 오늘의 글</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Playfair+Display:ital,wght@0,700;1,500&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+
+<style>
+  :root {
+    --bg:        #12100e;
+    --surface:   #1c1916;
+    --panel:     #201d1a;
+    --border:    #2e2a26;
+    --border-hi: #3e3830;
+    --amber:     #d4943a;
+    --amber-hi:  #f0b05a;
+    --amber-dim: #8a5c1e;
+    --text:      #e8e0d0;
+    --text-dim:  #8a8070;
+    --text-faint:#4a4540;
+    --green:     #5a9e6a;
+    --red:       #c06050;
+    --mono:      'JetBrains Mono', monospace;
+    --serif:     'Noto Serif KR', serif;
+    --display:   'Playfair Display', serif;
+    --radius:    6px;
+    --toolbar-h: 52px;
+    --header-h:  56px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--serif);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── HEADER ─────────────────────────────────── */
+  #header {
+    height: var(--header-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-mark {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 22px;
+    color: var(--amber);
+    letter-spacing: -0.5px;
+    line-height: 1;
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border: none;
+    outline: none;
+    white-space: nowrap;
+  }
+  .btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .tb-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .view-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .cheat-md:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover {
+    color: var(--text);
+    border-color: var(--border-hi);
+    background: var(--panel);
+  }
+
+  .btn-amber {
+    background: var(--amber);
+    color: #1a1410;
+    font-weight: 500;
+  }
+  .btn-amber:hover {
+    background: var(--amber-hi);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(212,148,58,0.3);
+  }
+
+  .view-toggle {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2px;
+  }
+
+  .view-btn {
+    padding: 5px 12px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text-faint);
+    transition: all 0.15s ease;
+    letter-spacing: 0.5px;
+  }
+  .view-btn.active {
+    background: var(--panel);
+    color: var(--amber);
+    border: 1px solid var(--border-hi);
+  }
+  .view-btn:not(.active):hover { color: var(--text-dim); }
+
+  /* ── TOOLBAR ─────────────────────────────────── */
+  #toolbar {
+    height: var(--toolbar-h);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #toolbar::-webkit-scrollbar { display: none; }
+
+  .tb-sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 6px;
+    flex-shrink: 0;
+  }
+
+  .tb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.12s ease;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .tb-btn:hover {
+    background: var(--border);
+    color: var(--text);
+  }
+  .tb-btn:active {
+    background: var(--amber-dim);
+    color: var(--amber-hi);
+    transform: scale(0.93);
+  }
+  .tb-btn svg { width: 15px; height: 15px; }
+
+  .tb-btn[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: -32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: var(--amber);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+    border: 1px solid var(--border-hi);
+  }
+
+  .stats-area {
+    margin-left: auto;
+    display: flex;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .stat {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+  .stat span { color: var(--amber-dim); }
+
+  /* ── MAIN LAYOUT ─────────────────────────────── */
+  #main {
+    display: flex;
+    height: calc(100vh - var(--header-h) - var(--toolbar-h));
+    position: relative;
+  }
+
+  #editor-pane, #preview-pane {
+    flex: 1;
+    overflow: hidden;
+    transition: flex 0.3s ease;
+  }
+
+  #editor-pane {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+  }
+
+  .pane-label {
+    padding: 8px 18px 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-faint);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pane-label::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--amber);
+    opacity: 0.6;
+  }
+
+  /* ── EDITOR ──────────────────────────────────── */
+  #editor {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14.5px;
+    line-height: 1.9;
+    padding: 32px 40px;
+    border: none;
+    outline: none;
+    resize: none;
+    width: 100%;
+    overflow-y: auto;
+    caret-color: var(--amber);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    letter-spacing: 0.01em;
+  }
+  #editor::-webkit-scrollbar { width: 6px; }
+  #editor::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  #editor::selection { background: rgba(212,148,58,0.2); }
+
+  /* ── PREVIEW ─────────────────────────────────── */
+  #preview-pane {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+
+  #preview {
+    flex: 1;
+    overflow-y: auto;
+    padding: 40px 48px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  #preview::-webkit-scrollbar { width: 6px; }
+  #preview::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── PREVIEW TYPOGRAPHY ──────────────────────── */
+  #preview h1 {
+    font-family: var(--display);
+    font-size: 2.1em;
+    font-weight: 700;
+    color: #f5ede0;
+    margin-bottom: 0.3em;
+    line-height: 1.25;
+    letter-spacing: -0.5px;
+  }
+  #preview h2 {
+    font-family: var(--serif);
+    font-size: 1.35em;
+    font-weight: 600;
+    color: var(--amber);
+    margin: 1.8em 0 0.6em;
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--border);
+  }
+  #preview h3 {
+    font-family: var(--serif);
+    font-size: 1.1em;
+    font-weight: 600;
+    color: #c8bfa8;
+    margin: 1.4em 0 0.4em;
+  }
+  #preview p {
+    font-family: var(--serif);
+    font-size: 1em;
+    line-height: 2;
+    color: #c8bfa8;
+    margin-bottom: 1em;
+  }
+  #preview strong {
+    color: #f0e8d8;
+    font-weight: 600;
+  }
+  #preview em { color: var(--amber-hi); font-style: italic; }
+  #preview a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
+  #preview a:hover { color: var(--amber-hi); }
+  #preview ul, #preview ol {
+    padding-left: 1.5em;
+    margin-bottom: 1em;
+  }
+  #preview li {
+    font-family: var(--serif);
+    color: #c0b8a8;
+    line-height: 2;
+    margin-bottom: 0.2em;
+  }
+  #preview li input[type="checkbox"] {
+    margin-right: 8px;
+    accent-color: var(--amber);
+    width: 14px; height: 14px;
+  }
+  #preview blockquote {
+    border-left: 3px solid var(--amber);
+    margin: 1.5em 0;
+    padding: 12px 20px;
+    background: rgba(212,148,58,0.05);
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  #preview blockquote p {
+    color: #d0c8b8;
+    font-style: italic;
+    font-size: 1.05em;
+    margin: 0;
+  }
+  #preview code {
+    font-family: var(--mono);
+    font-size: 0.875em;
+    background: var(--panel);
+    color: #f0b08a;
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+  #preview pre {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    overflow-x: auto;
+    margin: 1.2em 0;
+  }
+  #preview pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 13px;
+    color: #d0c8a0;
+    line-height: 1.7;
+  }
+  #preview hr {
+    border: none;
+    border-top: 1px solid var(--border-hi);
+    margin: 2em 0;
+  }
+  #preview table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.2em 0;
+    font-family: var(--serif);
+    font-size: 0.9em;
+  }
+  #preview th {
+    background: var(--panel);
+    color: var(--amber);
+    padding: 10px 14px;
+    text-align: left;
+    border: 1px solid var(--border);
+    font-weight: 600;
+  }
+  #preview td {
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    color: #b8b0a0;
+  }
+  #preview tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+  /* ── CHEAT SHEET OVERLAY ─────────────────────── */
+  #cheat-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    backdrop-filter: blur(3px);
+  }
+  #cheat-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  #cheat-panel {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(520px, 92vw);
+    background: var(--surface);
+    border-left: 1px solid var(--border-hi);
+    z-index: 101;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.22,1,0.36,1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #cheat-panel.open { transform: translateX(0); }
+
+  .cheat-header {
+    padding: 24px 28px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .cheat-title {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 24px;
+    color: var(--amber);
+    line-height: 1.1;
+  }
+  .cheat-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+  .close-btn {
+    width: 34px; height: 34px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .close-btn:hover { background: var(--border); color: var(--text); }
+
+  .cheat-body {
+    overflow-y: auto;
+    padding: 20px 28px 32px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .cheat-section {
+    margin-bottom: 28px;
+  }
+  .cheat-section-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--amber-dim);
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cheat-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    margin-bottom: 1px;
+  }
+  .cheat-row:first-child { border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
+  .cheat-row:last-child { border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+
+  .cheat-md, .cheat-result {
+    padding: 9px 13px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .cheat-md {
+    font-family: var(--mono);
+    background: var(--panel);
+    color: #d4c898;
+    border: 1px solid var(--border);
+    border-right: none;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .cheat-md:hover { background: var(--border); color: var(--amber-hi); }
+  .cheat-md:hover::after {
+    content: ' ↩';
+    opacity: 0.5;
+  }
+  .cheat-result {
+    font-family: var(--serif);
+    background: rgba(255,255,255,0.02);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-top-color: transparent;
+  }
+  .cheat-row + .cheat-row .cheat-md,
+  .cheat-row + .cheat-row .cheat-result {
+    border-top: none;
+  }
+  .cheat-row:first-child .cheat-md { border-top-color: var(--border); }
+  .cheat-row:first-child .cheat-result { border-top-color: var(--border); }
+
+  .cheat-note {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 10px;
+    line-height: 1.7;
+    background: var(--panel);
+    padding: 10px 13px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .cheat-note strong { color: var(--amber-dim); }
+
+  .cheat-shortcut-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .shortcut-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .shortcut-desc {
+    font-family: var(--serif);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .shortcut-key {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    background: var(--bg);
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1px solid var(--amber-dim);
+  }
+
+  /* ── VIEW MODES ──────────────────────────────── */
+  body.view-editor #preview-pane { display: none; }
+  body.view-editor #editor-pane { flex: 1; border-right: none; }
+  body.view-preview #editor-pane { display: none; }
+  body.view-preview #preview-pane { flex: 1; }
+
+  /* ── DIVIDER DRAG ────────────────────────────── */
+  #divider {
+    width: 5px;
+    background: var(--border);
+    cursor: col-resize;
+    flex-shrink: 0;
+    position: relative;
+    transition: background 0.15s;
+  }
+  #divider:hover, #divider.dragging { background: var(--amber-dim); }
+  #divider::after {
+    content: '';
+    position: absolute;
+    inset: 0 -4px;
+  }
+
+  /* ── TOAST ───────────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--surface);
+    border: 1px solid var(--amber-dim);
+    color: var(--amber);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 10px 18px;
+    border-radius: var(--radius);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 200;
+    white-space: nowrap;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── SCROLLBAR GLOBAL ────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── FADE IN ─────────────────────────────────── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  #header  { animation: fadeIn 0.3s ease 0s    both; }
+  #toolbar { animation: fadeIn 0.3s ease 0.08s both; }
+  #main    { animation: fadeIn 0.3s ease 0.15s both; }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────── -->
+<div id="header">
+  <div class="logo">
+    <span class="logo-mark">오늘의 글</span>
+    <span class="logo-sub">Markdown Editor</span>
+  </div>
+
+  <div class="header-actions">
+    <div class="view-toggle">
+      <button class="view-btn" data-view="editor" onclick="setView('editor')">편집</button>
+      <button class="view-btn active" data-view="split" onclick="setView('split')">분할</button>
+      <button class="view-btn" data-view="preview" onclick="setView('preview')">미리보기</button>
+    </div>
+
+    <button class="btn btn-ghost" onclick="openCheatSheet()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="8" cy="8" r="6.5"/>
+        <path d="M8 11v-1M8 7.5a1.5 1.5 0 10-1.5-1.5"/>
+      </svg>
+      치트시트
+    </button>
+
+    <button class="btn btn-amber" onclick="copyToClipboard()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="5" y="4" width="9" height="11" rx="1.5"/>
+        <path d="M11 4V3a1 1 0 00-1-1H3a1 1 0 00-1 1v10a1 1 0 001 1h1"/>
+      </svg>
+      복사
+    </button>
+  </div>
+</div>
+
+<!-- ── TOOLBAR ─────────────────────────────────────── -->
+<div id="toolbar">
+  <!-- Headings -->
+  <button class="tb-btn" title="제목 1 (H1)" aria-label="제목 1" onclick="insertMd('h1')"><b>H1</b></button>
+  <button class="tb-btn" title="제목 2 (H2)" aria-label="제목 2" onclick="insertMd('h2')"><b style="font-size:11px">H2</b></button>
+  <button class="tb-btn" title="제목 3 (H3)" aria-label="제목 3" onclick="insertMd('h3')" style="font-size:10px"><b>H3</b></button>
+  <div class="tb-sep"></div>
+
+  <!-- Inline -->
+  <button class="tb-btn" title="굵게 (Ctrl+B)" aria-label="굵게" onclick="insertMd('bold')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 3h5a3 3 0 012.5 4.5A3.5 3.5 0 019.5 14H4V3zm2 2v3h3a1 1 0 100-2H6zm0 5v3h3.5a1.5 1.5 0 000-3H6z"/></svg>
+  </button>
+  <button class="tb-btn" title="기울임 (Ctrl+I)" aria-label="기울임" onclick="insertMd('italic')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M7 3h5v2H9.5L7.5 11H9v2H4v-2h1.5l2-6H6V3z"/></svg>
+  </button>
+  <button class="tb-btn" title="취소선" aria-label="취소선" onclick="insertMd('strike')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8h10M5 5a3 2 0 016 0c0 1-0.7 1.7-2 2M5 11a3 2 0 006 0"/></svg>
+  </button>
+  <div class="tb-sep"></div>
+
+  <!-- Block -->
+  <button class="tb-btn" title="인용구" aria-label="인용구" onclick="insertMd('quote')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 4h3v4H4a2 2 0 001 2v2H3V8a4 4 0 010-4zm7 0h3v4h-2a2 2 0 001 2v2h-2V8a4 4 0 010-4z"/></svg>
+  </button>
+  <button class="tb-btn" title="코드 블록" aria-label="코드 블록" onclick="insertMd('code')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 4l4 4-4 4M6 4L2 8l4 4"/></svg>
+  </button>
+  <button class="tb-btn" title="인라인 코드" aria-label="인라인 코드" onclick="insertMd('inlinecode')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5L1.5 8 5 12.5l1.5-1L3.5 8 6.5 4.5 5 3.5zm6 0L9.5 4.5 12.5 8l-3 3.5 1.5 1L14.5 8 11 3.5z"/></svg>
+  </button>
+  <div class="tb-sep"></div>
+
+  <!-- Lists -->
+  <button class="tb-btn" title="순서 없는 목록" aria-label="순서 없는 목록" onclick="insertMd('ul')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="5" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="3" cy="13" r="1.5"/><rect x="6" y="4" width="8" height="2" rx="1"/><rect x="6" y="8" width="8" height="2" rx="1"/><rect x="6" y="12" width="6" height="2" rx="1"/></svg>
+  </button>
+  <button class="tb-btn" title="순서 있는 목록" aria-label="순서 있는 목록" onclick="insertMd('ol')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><text x="1" y="6" font-size="6" fill="currentColor">1.</text><text x="1" y="10" font-size="6" fill="currentColor">2.</text><text x="1" y="14" font-size="6" fill="currentColor">3.</text><rect x="7" y="4" width="7" height="2" rx="1"/><rect x="7" y="8" width="7" height="2" rx="1"/><rect x="7" y="12" width="5" height="2" rx="1"/></svg>
+  </button>
+  <button class="tb-btn" title="체크리스트" aria-label="체크리스트" onclick="insertMd('task')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="5" height="5" rx="1"/><path d="M3.5 5.5l1 1 2-2"/><rect x="2" y="10" width="5" height="5" rx="1"/><rect x="9" y="4.5" width="5" height="1.5" rx="0.75"/><rect x="9" y="11.5" width="5" height="1.5" rx="0.75"/></svg>
+  </button>
+  <div class="tb-sep"></div>
+
+  <!-- Media -->
+  <button class="tb-btn" title="링크" aria-label="링크" onclick="insertMd('link')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.5 9.5A3.5 3.5 0 009 10h.5A3 3 0 0013 7v-.5a3 3 0 00-3-3H9a3 3 0 00-2.5 1.5"/><path d="M9.5 6.5A3.5 3.5 0 007 6h-.5A3 3 0 003 9v.5a3 3 0 003 3H7a3 3 0 002.5-1.5"/></svg>
+  </button>
+  <button class="tb-btn" title="이미지" aria-label="이미지" onclick="insertMd('image')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.5" cy="6.5" r="1.5"/><path d="M2 11l3-3 2.5 2.5L11 7l3 4"/></svg>
+  </button>
+  <button class="tb-btn" title="구분선" aria-label="구분선" onclick="insertMd('hr')">
+    <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="7" width="14" height="2" rx="1"/></svg>
+  </button>
+  <button class="tb-btn" title="표" aria-label="표" onclick="insertMd('table')">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 6h12M2 10h12M7 2v12"/></svg>
+  </button>
+
+  <div class="stats-area">
+    <span class="stat">글자 <span id="char-count">0</span></span>
+    <span class="stat">단어 <span id="word-count">0</span></span>
+    <span class="stat">줄 <span id="line-count">0</span></span>
+  </div>
+</div>
+
+<!-- ── MAIN ─────────────────────────────────────────── -->
+<div id="main">
+  <div id="editor-pane">
+    <div class="pane-label">Markdown 입력</div>
+    <textarea id="editor" spellcheck="false" autocomplete="off"></textarea>
+  </div>
+
+  <div id="divider"></div>
+
+  <div id="preview-pane">
+    <div class="pane-label">미리보기</div>
+    <div id="preview"></div>
+  </div>
+</div>
+
+<!-- ── CHEAT SHEET ───────────────────────────────────── -->
+<div id="cheat-overlay" onclick="closeCheatSheet()"></div>
+
+<div id="cheat-panel">
+  <div class="cheat-header">
+    <div>
+      <div class="cheat-title">마크다운 가이드</div>
+      <div class="cheat-sub">MARKDOWN 101 — 클릭하면 에디터에 삽입</div>
+    </div>
+    <button class="close-btn" onclick="closeCheatSheet()">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M1 1l12 12M13 1L1 13"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="cheat-body">
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">제목 (Headings)</div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('# 제목 1\n')"><code># 제목 1</code></div>
+        <div class="cheat-result" style="font-size:1.3em;font-weight:700;color:#f5ede0">제목 1</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('## 제목 2\n')"><code>## 제목 2</code></div>
+        <div class="cheat-result" style="font-size:1.1em;font-weight:600;color:#d4943a">제목 2</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('### 제목 3\n')"><code>### 제목 3</code></div>
+        <div class="cheat-result" style="font-weight:600;color:#c8bfa8">제목 3</div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">텍스트 강조 (Emphasis)</div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('**굵은 텍스트**')"><code>**굵은 텍스트**</code></div>
+        <div class="cheat-result"><strong>굵은 텍스트</strong></div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('*기울임 텍스트*')"><code>*기울임 텍스트*</code></div>
+        <div class="cheat-result"><em style="color:#f0b05a">기울임 텍스트</em></div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('~~취소선 텍스트~~')"><code>~~취소선 텍스트~~</code></div>
+        <div class="cheat-result"><s style="color:#8a8070">취소선 텍스트</s></div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('**_굵고 기울임_**')"><code>**_굵고 기울임_**</code></div>
+        <div class="cheat-result"><strong><em style="color:#f0b05a">굵고 기울임</em></strong></div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">목록 (Lists)</div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('- 항목 1\n- 항목 2\n- 항목 3\n')"><code>- 항목 1<br>- 항목 2<br>- 항목 3</code></div>
+        <div class="cheat-result" style="color:#c0b8a8">• 항목 1<br>• 항목 2<br>• 항목 3</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('1. 첫 번째\n2. 두 번째\n3. 세 번째\n')"><code>1. 첫 번째<br>2. 두 번째<br>3. 세 번째</code></div>
+        <div class="cheat-result" style="color:#c0b8a8">1. 첫 번째<br>2. 두 번째<br>3. 세 번째</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('- [x] 완료된 항목\n- [ ] 해야 할 일\n')"><code>- [x] 완료된 항목<br>- [ ] 해야 할 일</code></div>
+        <div class="cheat-result" style="color:#c0b8a8">☑ 완료된 항목<br>☐ 해야 할 일</div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">인용 & 코드 (Quote & Code)</div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('> 인용할 내용을 이렇게\n> 여러 줄도 가능해요\n')"><code>> 인용할 내용</code></div>
+        <div class="cheat-result" style="border-left:3px solid #d4943a;padding-left:8px;color:#d0c8b8;font-style:italic">인용할 내용</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('`인라인 코드`')"><code>`인라인 코드`</code></div>
+        <div class="cheat-result"><code style="background:#201d1a;color:#f0b08a;padding:2px 5px;border-radius:3px;font-size:12px">인라인 코드</code></div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('```js\nconsole.log(\'안녕!\');\n```\n')"><code>```js<br>코드 블록<br>```</code></div>
+        <div class="cheat-result" style="font-family:monospace;font-size:11px;color:#d0c8a0">console.log('안녕!');</div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">링크 & 이미지 (Links & Images)</div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('[링크 텍스트](https://example.com)')"><code>[링크 텍스트](URL)</code></div>
+        <div class="cheat-result"><a style="color:#d4943a">링크 텍스트</a></div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('![이미지 설명](이미지URL)')"><code>![설명](이미지URL)</code></div>
+        <div class="cheat-result" style="color:#8a8070">🖼 이미지 삽입</div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">기타 (Misc)</div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('---\n')"><code>---</code></div>
+        <div class="cheat-result"><hr style="border:none;border-top:1px solid #3e3830;margin:8px 0"></div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('| 열1 | 열2 | 열3 |\n|------|------|------|\n| 내용 | 내용 | 내용 |\n')"><code>| 열1 | 열2 |<br>|-----|-----|<br>| 내용 | 내용 |</code></div>
+        <div class="cheat-result" style="color:#8a8070;font-size:11px">표(Table) 삽입</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-md" onclick="insertText('줄바꿈을 하려면\n문장 끝에 공백 두 개  \n다음 줄이 이어집니다\n')"><code>문장 끝 공백 두 개</code></div>
+        <div class="cheat-result" style="color:#8a8070">줄바꿈 (Line Break)</div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-section-title">키보드 단축키 (Shortcuts)</div>
+      <div class="cheat-shortcut-grid">
+        <div class="shortcut-item">
+          <span class="shortcut-desc">굵게</span>
+          <span class="shortcut-key">Ctrl+B</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">기울임</span>
+          <span class="shortcut-key">Ctrl+I</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">실행 취소</span>
+          <span class="shortcut-key">Ctrl+Z</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">다시 실행</span>
+          <span class="shortcut-key">Ctrl+Y</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">전체 선택</span>
+          <span class="shortcut-key">Ctrl+A</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">찾기</span>
+          <span class="shortcut-key">Ctrl+F</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">Tab 들여쓰기</span>
+          <span class="shortcut-key">Tab</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-desc">치트시트 열기</span>
+          <span class="shortcut-key">Ctrl+/</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cheat-note">
+      <strong>💡 팁:</strong> 왼쪽 열의 마크다운 문법을 클릭하면 에디터 커서 위치에 바로 삽입됩니다.<br>
+      마크다운은 <strong>README, 블로그, 노션</strong> 등 어디서든 통하는 범용 글쓰기 형식이에요.
+    </div>
+
+  </div>
+</div>
+
+<!-- ── TOAST ─────────────────────────────────────────── -->
+<div id="toast"></div>
+
+<script>
+// ── DEFAULT CONTENT ─────────────────────────────────────
+const defaultContent = `# 고마워서, 적어봤어 🌿
+
+> "감사는 기억하는 것이 아니라, 눈치채는 것이에요."
+
+---
+
+오늘 하루 돌아보면서
+당연하게 넘긴 것들을 하나씩 꺼내봤어요.
+
+크지 않아도 괜찮아요.
+**작은 것에 감사할 수 있다면, 이미 많이 가진 사람이에요.**
+
+---
+
+## 오늘의 감사 일기
+
+따뜻한 밥을 먹었어요. 그냥 차려진 것 같지만,
+누군가의 손길이 있었거나, 내가 스스로 챙긴 거잖아요.
+
+퇴근길에 이어폰을 꽂고 좋아하는 노래를 들었어요.
+그 10분이 하루 중 제일 나만의 시간이었어요.
+
+자기 전에 잠깐, 오늘 웃었던 순간을 떠올렸어요.
+기억이 잘 안 나도 괜찮아요 — 분명히 있었을 거예요.
+
+---
+
+## 이번 주 감사 기록표
+
+| 날짜 | 감사한 것 | 함께한 사람 | 기분 |
+|------|----------|-----------|------|
+| 월요일 | 출근길 햇살이 따뜻했다 | 혼자 | 😊 |
+| 화요일 | 동료가 커피 한 잔 건네줬다 | 민준 | 🥹 |
+| 수요일 | 점심이 맛있었다 | 팀원들 | 😄 |
+| 목요일 | 퇴근 후 좋아하는 책을 읽었다 | 혼자 | 🌙 |
+| 금요일 | 주말이 기다려졌다 | — | ✨ |
+
+---
+
+## 꼭 전하고 싶은 말
+
+- [x] 오늘도 곁에 있어줘서 고마워
+- [x] 아무 말 없이도 옆에 있어줘서 고마워
+- [ ] 언젠가 직접 전하고 싶어
+
+---
+
+> 이 글을 읽는 당신에게도,
+> 오늘 하루 수고했다고 말하고 싶어요.
+>
+> 그리고 — **고마워요.** 🫶
+
+*— 오늘 밤, 딱 하나만 적어보세요*
+`;
+
+// ── INIT ────────────────────────────────────────────────
+const editorEl  = document.getElementById('editor');
+const previewEl = document.getElementById('preview');
+
+marked.use({
+  breaks: true,
+  gfm: true,
+  renderer: {
+    listitem(item) {
+      if (item.task) {
+        const content = this.parser.parse(item.tokens, item.loose);
+        return `<li><input type="checkbox" ${item.checked ? 'checked' : ''} disabled> ${content}</li>\n`;
+      }
+      return false; // 기본 렌더러 사용 (숫자, 인라인 마크다운 정상 처리)
+    }
+  }
+});
+
+editorEl.value = defaultContent;
+renderPreview();
+updateStats();
+
+editorEl.addEventListener('input', () => {
+  renderPreview();
+  updateStats();
+  saveToStorage();
+});
+
+function renderPreview() {
+  previewEl.innerHTML = DOMPurify.sanitize(marked.parse(editorEl.value), {
+    ADD_TAGS: ['input'],
+    ADD_ATTR: ['checked', 'disabled', 'type', 'align']
+  });
+}
+
+function updateStats() {
+  const val   = editorEl.value;
+  const chars = val.length;
+  const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+  const lines = val.split('\n').length;
+  document.getElementById('char-count').textContent = chars.toLocaleString();
+  document.getElementById('word-count').textContent = words.toLocaleString();
+  document.getElementById('line-count').textContent = lines.toLocaleString();
+}
+
+const STORAGE_KEY = 'md-editor-v2';
+
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, editorEl.value);
+  } catch(e) {
+    showToast('⚠ 자동 저장 실패 — 브라우저 저장 공간이 부족해요');
+  }
+}
+
+// restore from storage
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) { editorEl.value = saved; renderPreview(); updateStats(); }
+} catch(e) {}
+
+// ── VIEW TOGGLE ─────────────────────────────────────────
+function setView(mode) {
+  document.body.classList.remove('view-editor', 'view-preview');
+  if (mode !== 'split') document.body.classList.add(`view-${mode}`);
+  document.querySelectorAll('.view-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === mode)
+  );
+}
+
+// ── TOOLBAR INSERTIONS ───────────────────────────────────
+function insertMd(type) {
+  const el  = editorEl;
+  const s   = el.selectionStart;
+  const e   = el.selectionEnd;
+  const sel = el.value.slice(s, e) || '';
+
+  const map = {
+    h1:         () => `# ${sel || '제목 1'}`,
+    h2:         () => `## ${sel || '제목 2'}`,
+    h3:         () => `### ${sel || '제목 3'}`,
+    bold:       () => `**${sel || '굵은 텍스트'}**`,
+    italic:     () => `*${sel || '기울임 텍스트'}*`,
+    strike:     () => `~~${sel || '취소선 텍스트'}~~`,
+    quote:      () => `> ${sel || '인용할 내용을 여기에 쓰세요'}`,
+    code:       () => `\`\`\`\n${sel || '// 코드를 여기에'}\n\`\`\``,
+    inlinecode: () => `\`${sel || '코드'}\``,
+    ul:         () => `- ${sel || '항목 1'}\n- 항목 2\n- 항목 3`,
+    ol:         () => `1. ${sel || '첫 번째'}\n2. 두 번째\n3. 세 번째`,
+    task:       () => `- [ ] ${sel || '해야 할 일'}\n- [ ] 두 번째 항목`,
+    link:       () => `[${sel || '링크 텍스트'}](https://example.com)`,
+    image:      () => `![${sel || '이미지 설명'}](https://example.com/image.jpg)`,
+    hr:         () => `\n---\n`,
+    table:      () => `| 열1 | 열2 | 열3 |\n|------|------|------|\n| 내용 | 내용 | 내용 |\n| 내용 | 내용 | 내용 |`,
+  };
+
+  if (!map[type]) return;
+  const inserted = map[type]();
+  el.setRangeText(inserted, s, e, 'end');
+  el.focus();
+  renderPreview();
+  updateStats();
+  saveToStorage();
+}
+
+function insertText(text) {
+  const el = editorEl;
+  const s  = el.selectionStart;
+  el.setRangeText(text, s, el.selectionEnd, 'end');
+  el.focus();
+  renderPreview();
+  updateStats();
+  saveToStorage();
+  showToast('에디터에 삽입했어요 ✓');
+}
+
+// ── KEYBOARD SHORTCUTS ───────────────────────────────────
+editorEl.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === 'b') { e.preventDefault(); insertMd('bold'); }
+  if (mod && e.key === 'i') { e.preventDefault(); insertMd('italic'); }
+  if (mod && e.key === '/') { e.preventDefault(); openCheatSheet(); }
+
+  // tab → 2 spaces
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = editorEl.selectionStart;
+    editorEl.setRangeText('  ', s, s, 'end');
+    renderPreview();
+    updateStats();
+    saveToStorage();
+  }
+});
+
+// ── CHEAT SHEET ──────────────────────────────────────────
+function openCheatSheet() {
+  document.getElementById('cheat-overlay').classList.add('open');
+  document.getElementById('cheat-panel').classList.add('open');
+}
+function closeCheatSheet() {
+  document.getElementById('cheat-overlay').classList.remove('open');
+  document.getElementById('cheat-panel').classList.remove('open');
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeCheatSheet();
+});
+
+// ── COPY ─────────────────────────────────────────────────
+function copyToClipboard() {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(editorEl.value)
+      .then(() => showToast('마크다운 텍스트를 복사했어요 ✓'))
+      .catch(() => fallbackCopy());
+  } else {
+    fallbackCopy();
+  }
+}
+function fallbackCopy() {
+  editorEl.select();
+  try {
+    document.execCommand('copy');
+    showToast('마크다운 텍스트를 복사했어요 ✓');
+  } catch(e) {
+    showToast('복사 실패 — Ctrl+A, Ctrl+C로 직접 복사해 주세요');
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── DIVIDER DRAG ─────────────────────────────────────────
+const divider  = document.getElementById('divider');
+const mainEl   = document.getElementById('main');
+const edPane   = document.getElementById('editor-pane');
+const prPane   = document.getElementById('preview-pane');
+let dragging   = false;
+
+divider.addEventListener('mousedown', e => {
+  dragging = true;
+  divider.classList.add('dragging');
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect         = mainEl.getBoundingClientRect();
+  const dividerWidth = divider.offsetWidth;
+  const available    = rect.width - dividerWidth;
+  const offset       = e.clientX - rect.left;
+  const pct          = Math.min(Math.max((offset / available) * 100, 20), 80);
+  edPane.style.flex  = `0 0 ${pct}%`;
+  prPane.style.flex  = `0 0 calc(${100 - pct}% - ${dividerWidth}px)`;
+});
+
+document.addEventListener('mouseup', () => {
+  if (dragging) { dragging = false; divider.classList.remove('dragging'); }
+});
+</script>
+</body>
+</html>
